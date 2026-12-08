@@ -200,6 +200,71 @@ def test_a_file_named_panclude_is_not_run(tree, monkeypatch):
         assert not (tree / "doc" / "ran.txt").exists()
 
 
+# -- an image alone in its paragraph (libpandoc 1.17) -------------------------------
+
+# markdown without figures made of images: a figure would hold the div
+NO_FIGURES = "markdown-implicit_figures"
+
+
+def blocks_of(tree: Path, text: str) -> list:
+    """doc/doc.md holding `text`, with the step: its blocks, and no warning."""
+    (tree / "doc" / "doc.md").write_text(text)
+    with recorded() as said:
+        out = pandoc.convert(None, input_files=[tree / "doc" / "doc.md"], from_=NO_FIGURES,
+                             to="json", filters=["panclude"])
+    assert said == []
+    return json.loads(out)["blocks"]
+
+
+def blocks_written(text: str) -> list:
+    """The blocks of `text`, read the same way, with no step."""
+    return json.loads(pandoc.convert(text, from_=NO_FIGURES, to="json"))["blocks"]
+
+
+def test_an_image_alone_in_its_paragraph_includes(tree):
+    """A div with no attributes holds the paragraph, then the file's blocks;
+    the image keeps what is its own, and `include` is gone from it."""
+    (tree / "doc" / "part.md").write_text("hello *from the part*\n")
+    blocks = blocks_of(tree, '![the caption](pic.png){.wide include="part.md"}\n')
+    written = "<div>\n\n![the caption](pic.png){.wide}\n\nhello *from the part*\n\n</div>\n"
+    assert blocks == blocks_written(written) and blocks[0]["t"] == "Div"
+
+
+def test_an_image_among_other_text_is_left_alone(tree):
+    """No include: left as it was, its `include` too, without a warning."""
+    (tree / "doc" / "part.md").write_text("hello *from the part*\n")
+    text = 'see ![the caption](pic.png){include="part.md"} here\n'
+    blocks = blocks_of(tree, text)
+    assert blocks == blocks_written(text)
+    assert "part.md" in json.dumps(blocks) and "hello" not in json.dumps(blocks)
+
+
+def test_a_notebooks_output_image_reaches_the_output(tree):
+    """The image of a cell's output is in pandoc's media under the name its
+    reader gave it, also for a notebook in another directory: the docx
+    holds it."""
+    import base64
+    import io
+    import zipfile
+
+    png = base64.b64encode(bytes.fromhex(
+        "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+        "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")).decode()
+    cell = {"cell_type": "code", "execution_count": 1, "metadata": {}, "source": ["plot()"],
+            "outputs": [{"output_type": "display_data", "metadata": {},
+                         "data": {"image/png": png}}]}
+    (tree / "doc" / "nb").mkdir()
+    (tree / "doc" / "nb" / "analysis.ipynb").write_text(json.dumps(
+        {"cells": [cell], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}))
+    (tree / "doc" / "doc.md").write_text('![the fit](#fig-fit){include="nb/analysis.ipynb"}\n')
+    # (the image's own target names no file: pandoc warns of that one)
+    with recorded():
+        out = pandoc.convert(None, input_files=[tree / "doc" / "doc.md"], to="docx",
+                             filters=["panclude"])
+    media = [n for n in zipfile.ZipFile(io.BytesIO(out)).namelist() if n.startswith("word/media/")]
+    assert len(media) == 1
+
+
 # -- pandocpy -----------------------------------------------------------------------
 
 
