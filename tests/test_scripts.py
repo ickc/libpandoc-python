@@ -5,6 +5,7 @@ import textwrap
 import time
 
 import pytest
+from timing import quick
 
 import libpandoc
 from libpandoc import _scripts, cli
@@ -170,7 +171,7 @@ def test_a_subprocess_script_is_stopped_by_the_time_limit(tmp_path, md, monkeypa
     started = time.monotonic()
     with pytest.raises(libpandoc.PandocTimeoutError, match="slow.py stopped after 0.5 s"):
         libpandoc.convert(input_files=[md], filters=[s], timeout=0.5)
-    assert time.monotonic() - started < 30
+    assert quick(time.monotonic() - started, 30)
 
 
 def test_panflute_script(tmp_path, md, capfd, monkeypatch):

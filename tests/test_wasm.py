@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from timing import quick
 
 import libpandoc as pandoc
 from libpandoc import WasmFilter
@@ -317,7 +318,7 @@ def test_pandocpy_gives_the_variables_directories(tree):
 def test_limits(monkeypatch):
     started = time.monotonic()
     msg = failure(WasmFilter(wasm("misbehave"), timeout=0.3), "```spin\n```")
-    assert "its time limit" in msg and time.monotonic() - started < 10
+    assert "its time limit" in msg and quick(time.monotonic() - started, 10)
     msg = failure(WasmFilter(wasm("misbehave"), max_memory=64 << 20), "```hog\n```")
     assert "memory limit: 67108864 bytes" in msg
     monkeypatch.setenv("LIBPANDOC_WASM_TIMEOUT", "0.3")
@@ -344,7 +345,7 @@ def test_a_filters_time_limit_covers_its_calls_to_pandoc():
         started = time.monotonic()
         msg = failure(f, f"```call\n{json.dumps(request)}\n```")
         assert msg is not None and "its time limit" in msg, msg
-        assert time.monotonic() - started < 4, request
+        assert quick(time.monotonic() - started, 4), request
     # the filter's own shorter "timeout" is kept: its call fails, it goes on
     request = {"convert": [{"from": "markdown", "to": "html", "timeout": 0.2}, slow]}
     out = json.loads(pandoc.convert(f"```call\n{json.dumps(request)}\n```", to="json",

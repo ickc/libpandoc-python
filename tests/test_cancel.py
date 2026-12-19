@@ -23,6 +23,7 @@ import time
 
 import panir
 import pytest
+from timing import quick
 
 import libpandoc as pandoc
 from libpandoc import CancelToken, PandocCancelledError, PandocError
@@ -83,7 +84,7 @@ def test_cancelled_before():
                  lambda: pandoc.read_many(["a", "b"], cancel=t, untrusted=True)):
         e, took = timed(call)
         assert isinstance(e, PandocCancelledError) and e.kind == "Cancelled", e
-        assert isinstance(e, PandocError) and took < 1
+        assert isinstance(e, PandocError) and quick(took, 1)
 
 
 @needs_threads
@@ -109,7 +110,7 @@ def test_cancelled_during(how):
     e, took = timed(calls[how])
     timer.join()
     assert isinstance(e, PandocCancelledError), e
-    assert took < 4, took
+    assert quick(took, 4), took
     assert pandoc.convert("*x*", to="html") == "<p><em>x</em></p>\n"
 
 
@@ -281,7 +282,7 @@ def test_the_directory_sandbox(tmp_path):
         e, took = timed(call, t)
         timer.join()
         assert isinstance(e, PandocCancelledError), e
-        assert took < 3, took
+        assert quick(took, 3), took
     t = CancelToken()
     t.cancel()
     e, _ = timed(pandoc.convert, "x", to="html", sandbox=sandbox, cancel=t)
@@ -312,7 +313,7 @@ def test_cancelled_while_the_module_loads(tmp_path, monkeypatch):
     e, took = timed(pandoc.convert, ">" * 10_000, to="html", sandbox={"read": [str(tmp_path)]},
                     cancel=t)
     assert isinstance(e, PandocCancelledError), e
-    assert took < 3, took
+    assert quick(took, 3), took
 
 
 SLOW_SCRIPT = """\
@@ -353,7 +354,7 @@ def test_ctrl_c(more):
     r, took = interrupted(SLOW_SCRIPT.format(source=repr(SLOW), more=more))
     assert "KeyboardInterrupt" in r.stderr and "ended after" in r.stdout, r
     assert r.returncode == -signal.SIGINT, r
-    assert took < 3, took
+    assert quick(took, 3), took
 
 
 @needs_signals
@@ -366,7 +367,7 @@ def test_ctrl_c_in_the_directory_sandbox(tmp_path):
         'print("started"', f'libpandoc.convert("x", to="html"{more})\nprint("started"', 1)
     r, took = interrupted(script)
     assert "KeyboardInterrupt" in r.stderr and "ended after" in r.stdout, r
-    assert took < 3, took
+    assert quick(took, 3), took
 
 
 @needs_signals
@@ -382,7 +383,7 @@ def test_ctrl_c_caught():
         """)
     r, took = interrupted(script)
     assert r.returncode == 0 and r.stdout.endswith("<p><em>x</em></p>\n"), r
-    assert took < 3, took
+    assert quick(took, 3), took
 
 
 @needs_signals
@@ -396,4 +397,4 @@ def test_pandocpy_ctrl_c(tmp_path):
     sent = time.monotonic()
     p.send_signal(signal.SIGINT)
     p.communicate(timeout=120)
-    assert p.returncode == -signal.SIGINT and time.monotonic() - sent < 3
+    assert p.returncode == -signal.SIGINT and quick(time.monotonic() - sent, 3)
