@@ -279,13 +279,13 @@ def set_num_threads(n: int) -> int:
 
 @functools.cache
 def pandoc_version() -> str:
-    """The version of the pandoc library in use, e.g. ``"3.14"``."""
+    """The version of the pandoc library in use, e.g. ``"3.15"``."""
     return query("version")
 
 
 @functools.cache
 def pandoc_api_version() -> tuple[int, ...]:
-    """The pandoc-types API version of its AST, e.g. ``(1, 23, 1)``."""
+    """The pandoc-types API version of its AST, e.g. ``(1, 24)``."""
     return tuple(query("api-version"))
 
 
