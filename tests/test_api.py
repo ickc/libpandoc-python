@@ -10,6 +10,7 @@ import time
 
 import panir
 import pytest
+from timing import quick
 
 import libpandoc as pandoc
 
@@ -231,7 +232,7 @@ def test_a_call_has_a_time_limit():
     started = time.monotonic()
     with pytest.raises(pandoc.PandocTimeoutError) as e:
         pandoc.convert(SLOW, to="html", timeout=0.5)
-    assert time.monotonic() - started < 5
+    assert quick(time.monotonic() - started, 5)
     assert e.value.kind == "Timeout" and isinstance(e.value, pandoc.PandocError)
     assert isinstance(e.value, TimeoutError)
     assert repr(pickle.loads(pickle.dumps(e.value))) == repr(e.value)
@@ -243,7 +244,7 @@ def test_a_call_has_a_time_limit():
     # where the setup takes under a millisecond here.)
     started = time.monotonic()
     a, slow, b = pandoc.read_many(["*a*", SLOW, "b"], timeout=3, return_exceptions=True)
-    assert time.monotonic() - started < 10
+    assert quick(time.monotonic() - started, 10)
     assert isinstance(slow, pandoc.PandocTimeoutError), slow
     assert a.blocks and b.blocks
     with pytest.raises(pandoc.PandocTimeoutError, match="reading input 1"):
@@ -377,7 +378,7 @@ def test_exit_with_a_call_running_in_a_daemon_thread(mode):
     out = subprocess.run([sys.executable, "-c", SHUTDOWN, mode], capture_output=True, text=True,
                          timeout=60, check=False)
     assert (out.returncode, out.stdout) == (0, "exits\n"), out.stderr
-    assert time.monotonic() - started < 30
+    assert quick(time.monotonic() - started, 30)
 
 
 @pytest.mark.skipif(sys.platform == "emscripten", reason="no subinterpreters in Pyodide")

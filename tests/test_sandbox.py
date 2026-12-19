@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from timing import quick
 
 import libpandoc as pandoc
 from libpandoc import _sandbox
@@ -640,7 +641,7 @@ def test_a_call_has_a_time_limit(lab):
         started = time.monotonic()
         with pytest.raises(pandoc.PandocTimeoutError):
             pandoc.convert(">" * 100_000, **{"sandbox": {"read": [str(lab.work)]}, **options})
-        assert time.monotonic() - started < 10
+        assert quick(time.monotonic() - started, 10)
     (lab.work / "forever.lua").write_text("function Pandoc(d) while true do end end\n")
     with pytest.raises(pandoc.PandocTimeoutError, match='"timeout"'):
         pandoc.convert("x", filters=["forever.lua"], sandbox={"read": [str(lab.work)], "timeout": 1})
