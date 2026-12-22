@@ -124,7 +124,11 @@ jobs:
         shell: pwsh
         run: |
           rustup target add wasm32-wasip1
-          git clone --depth 1 https://github.com/ickc/libpandoc-rs "$env:RUNNER_TEMP/libpandoc-rs"
+          # (at the revision the extension is built on)
+          $rev = [regex]::Match((Get-Content -Raw rust/Cargo.toml), 'rev = "([0-9a-f]{40})"').Groups[1].Value
+          git clone --quiet https://github.com/ickc/libpandoc-rs "$env:RUNNER_TEMP/libpandoc-rs"
+          git -C "$env:RUNNER_TEMP/libpandoc-rs" checkout --quiet $rev
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo build --release --target wasm32-wasip1 --quiet --manifest-path "$env:RUNNER_TEMP/libpandoc-rs/filters/Cargo.toml"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "LIBPANDOC_WASM_FILTERS=$env:RUNNER_TEMP/libpandoc-rs/filters/target/wasm32-wasip1/release" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
