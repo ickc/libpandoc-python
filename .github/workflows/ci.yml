@@ -99,6 +99,13 @@ jobs:
         env:
           LIBPANDOC_RPATH: "1"
         run: |
+          case "$RUNNER_OS" in
+            # (python.org's Python is universal2 and would tag the wheel so;
+            # the extension and libpandoc are of this machine's architecture)
+            macOS) export _PYTHON_HOST_PLATFORM="macosx-11.0-$(uname -m)" ARCHFLAGS="-arch $(uname -m)" ;;
+            # (MSVC's link before Git's /usr/bin/link)
+            Windows) PATH="$(dirname "$(command -v cl)"):$PATH" ;;
+          esac
           for py in "$PY311" "$PY314T"; do
             "$py" -m pip install build
             "$py" -m build --wheel --outdir raw
