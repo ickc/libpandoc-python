@@ -68,7 +68,7 @@ WRITE_VAR = "LIBPANDOC_SANDBOX_WRITE"
 WASM_VAR = "LIBPANDOC_WASM"
 
 # libpandoc's release whose libpandoc.wasm is downloaded when none is given.
-RELEASE = "continuous"
+RELEASE = "v0.1.0"
 RELEASE_URL = f"https://github.com/ickc/libpandoc/releases/download/{RELEASE}/"
 
 logger = logging.getLogger("libpandoc")
@@ -144,13 +144,18 @@ def _cache_dir() -> str:
     return os.path.join(base, "libpandoc", RELEASE)
 
 
-# What is downloaded: the module, and its licence notices beside it.
+# What is downloaded, with the SHA-256 of each (from the release's
+# SHA256SUMS): the module, and its licence notices beside it.
 NOTICES = "libpandoc-wasm-THIRD-PARTY-NOTICES.txt"
+SHA256 = {
+    NOTICES: "c1d2ec37cb747e06a487b970cd7acf08cd46af5dc8cf032daf72d7fd42196447",
+    "libpandoc.wasm": "97339a35141c5c32eeb5548a786ab79336527bba1b2ae8106285d6527039a6ae",
+}
 
 
 def _download(path: str) -> None:
     """libpandoc.wasm of the release and its notices, beside it, each
-    checked against the release's SHA256SUMS, written beside where it goes
+    checked against its SHA-256 above, written beside where it goes
     and then moved there (never half there; two processes at once each
     write their own); the module last."""
     import hashlib
@@ -159,15 +164,9 @@ def _download(path: str) -> None:
     logger.warning("downloading libpandoc.wasm (libpandoc %s, about 60 MB) into %s, once; "
                    "its first compilation takes about 20 s and 8 GB of memory", RELEASE, path)
     try:
-        with urllib.request.urlopen(RELEASE_URL + "SHA256SUMS", timeout=60) as r:
-            sums = r.read().decode()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         for name, target in ((NOTICES, os.path.join(os.path.dirname(path), NOTICES)),
                              ("libpandoc.wasm", path)):
-            want = next((f[0] for f in map(str.split, sums.splitlines())
-                         if f[1:] in ([name], ["*" + name])), None)
-            if want is None:
-                raise _refused(f"{name} is not in {RELEASE_URL}SHA256SUMS", "PandocAppError")
             part = f"{target}.{os.getpid()}-{threading.get_ident()}.part"
             digest = hashlib.sha256()
             try:
@@ -176,11 +175,10 @@ def _download(path: str) -> None:
                     while chunk := r.read(1 << 20):
                         digest.update(chunk)
                         f.write(chunk)
-                if digest.hexdigest() != want:
+                if digest.hexdigest() != SHA256[name]:
                     raise _refused(
-                        f"{RELEASE_URL}{name}: SHA-256 {digest.hexdigest()}, but SHA256SUMS "
-                        f"says {want} (the release may be being replaced: try again in a few "
-                        f"minutes)", "PandocAppError")
+                        f"{RELEASE_URL}{name}: SHA-256 {digest.hexdigest()}, expected "
+                        f"{SHA256[name]}", "PandocAppError")
                 os.replace(part, target)
             finally:
                 with contextlib.suppress(OSError):

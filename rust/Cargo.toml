@@ -17,9 +17,9 @@ crate-type = ["cdylib"]
 abi3 = ["pyo3/abi3-py311"]
 
 [dependencies]
-libpandoc = { git = "https://github.com/ickc/libpandoc-rs", rev = "92125c4071b0e8406331621fad4b067e23597211", features = ["wasm"] }
+libpandoc = { git = "https://github.com/ickc/libpandoc-rs", rev = "d7989d0956a71d2898c6d13b082aa94b427b7ba6", features = ["wasm"] }
 # (for `DEP_PANDOC_RPATH` in build.rs)
-libpandoc-sys = { git = "https://github.com/ickc/libpandoc-rs", rev = "92125c4071b0e8406331621fad4b067e23597211" }
+libpandoc-sys = { git = "https://github.com/ickc/libpandoc-rs", rev = "d7989d0956a71d2898c6d13b082aa94b427b7ba6" }
 pyo3 = "0.30.1"
 
 [profile.release]

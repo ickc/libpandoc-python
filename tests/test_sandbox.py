@@ -858,7 +858,7 @@ def test_the_variables_named_reach_wasm_filters_only(lab, monkeypatch):
 
 def test_the_module_is_checked(lab, tmp_path, monkeypatch):
     """A module this package can't use fails, naming what to do; a download
-    is checked against the release's SHA256SUMS and written whole."""
+    is checked against the SHA-256 pinned for it and written whole."""
     old = "libpandoc.wasm 1.1 is loaded, and this program needs libpandoc.wasm 1.20 or a later 1.x"
     assert _sandbox._hinted(old, "/x/libpandoc.wasm").endswith(
         "remove /x/libpandoc.wasm, and the current one is downloaded")
@@ -876,15 +876,14 @@ def test_the_module_is_checked(lab, tmp_path, monkeypatch):
     served.mkdir()
     (served / "libpandoc.wasm").write_bytes(b"\0asm-not-really")
     (served / _sandbox.NOTICES).write_bytes(b"notices\n")
-    notices = hashlib.sha256(b"notices\n").hexdigest() + f"  {_sandbox.NOTICES}\n"
-    (served / "SHA256SUMS").write_text(f"{'0' * 64}  libpandoc.wasm\n{notices}")
+    monkeypatch.setitem(_sandbox.SHA256, _sandbox.NOTICES, hashlib.sha256(b"notices\n").hexdigest())
     monkeypatch.setattr(_sandbox, "RELEASE_URL", served.as_uri() + "/")
     target = tmp_path / "cache" / "libpandoc.wasm"
-    with pytest.raises(pandoc.PandocError, match="SHA256SUMS says 0000"):
+    with pytest.raises(pandoc.PandocError, match=f"expected {_sandbox.SHA256['libpandoc.wasm']}"):
         _sandbox._download(str(target))
     assert not target.exists()
-    digest = hashlib.sha256(b"\0asm-not-really").hexdigest()
-    (served / "SHA256SUMS").write_text(f"{digest} *libpandoc.wasm\n{notices}")
+    monkeypatch.setitem(_sandbox.SHA256, "libpandoc.wasm",
+                        hashlib.sha256(b"\0asm-not-really").hexdigest())
     _sandbox._download(str(target))
     # the module, and its licence notices beside it
     assert target.read_bytes() == b"\0asm-not-really"

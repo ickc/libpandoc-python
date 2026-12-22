@@ -559,11 +559,11 @@ to a file elsewhere (it is that file), and anything else you put in the
 directories; documents built to use time or memory beyond the limits you
 set; your own filters; bugs in wasmtime or in this host.
 
-**The module.** `LIBPANDOC_WASM=/path/to/libpandoc.wasm`, else libpandoc's
-`continuous` release's, downloaded once (about 60 MB) into the user's
-cache (`~/.cache/libpandoc/continuous`; `~/Library/Caches` on macOS,
-`%LOCALAPPDATA%` on Windows) and checked against the release's
-`SHA256SUMS`. A cached module older than this package needs fails, naming
+**The module.** `LIBPANDOC_WASM=/path/to/libpandoc.wasm`, else the
+one of libpandoc's release `v0.1.0`, downloaded once (about 60 MB) into the
+user's cache (`~/.cache/libpandoc/v0.1.0`; `~/Library/Caches` on macOS,
+`%LOCALAPPDATA%` on Windows) and checked against the SHA-256 this package
+has for it. A cached module older than this package needs fails, naming
 the file to remove. Its **first compilation takes about 20 s and 8 GB of
 memory**, RAM and swap together (no setting of wasmtime's lowers that;
 with less, the process is killed); the result (about 430 MB) is kept in
