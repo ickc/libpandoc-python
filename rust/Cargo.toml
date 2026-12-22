@@ -1,0 +1,23 @@
+[package]
+name = "libpandoc-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "libpandoc._core: libpandoc-rs for CPython"
+repository = "https://github.com/ickc/libpandoc-python"
+license = "GPL-2.0-or-later"
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[features]
+# one wheel for every CPython with a GIL (setup.py: not for a free-threaded one)
+abi3 = ["pyo3/abi3-py311"]
+
+[dependencies]
+libpandoc = { git = "https://github.com/ickc/libpandoc-rs", rev = "36cce0c70bf16a24beaea1c2745732f633b8bf17" }
+# (for `DEP_PANDOC_RPATH` in build.rs)
+libpandoc-sys = { git = "https://github.com/ickc/libpandoc-rs", rev = "36cce0c70bf16a24beaea1c2745732f633b8bf17" }
+pyo3 = "0.30.1"

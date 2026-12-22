@@ -1,4 +1,4 @@
-"""Builds libpandoc._core against an installed libpandoc.
+"""Builds libpandoc._core (rust/: libpandoc-rs) against an installed libpandoc.
 
 libpandoc (include/libpandoc.h and the shared library) is looked for in
 $LIBPANDOC_PREFIX, then $CONDA_PREFIX / $PREFIX (conda builds), then
@@ -23,7 +23,8 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from setuptools import Extension, setup
+from setuptools import setup
+from setuptools_rust import Binding, RustExtension
 
 
 def find_prefix() -> Path:
@@ -38,19 +39,14 @@ def find_prefix() -> Path:
 
 
 prefix = find_prefix()
-# Where the extension finds libpandoc at run time, as libpandoc-rs's
-# build script decides: $LIBPANDOC_RPATH if set ("$ORIGIN/..." relative to
-# the extension; empty: none, for a wheel whose repair tool bundles the
-# library), else the directory it was found in. Conda builds need nothing:
-# rattler-build makes RPATHs into $PREFIX relative.
-rpath = os.environ.get("LIBPANDOC_RPATH")
-if rpath is None or rpath == "1":  # "1": what this variable used to take
-    rpath = str(prefix / "lib")
-elif sys.platform == "darwin":
-    rpath = rpath.replace("$ORIGIN", "@loader_path")
-runtime_dirs = [rpath] if rpath and sys.platform.startswith("linux") else []
-# (setuptools gives macOS -L, not an rpath, for runtime_library_dirs)
-link_args = [f"-Wl,-rpath,{rpath}"] if rpath and sys.platform == "darwin" else []
+# libpandoc-rs's build script looks there too, and at $LIBPANDOC_RPATH: where
+# the extension finds libpandoc at run time ("$ORIGIN/..." relative to the
+# extension; empty: none, for a wheel whose repair tool bundles the library),
+# else the directory it was found in. Conda builds need nothing: rattler-build
+# makes RPATHs into $PREFIX relative.
+os.environ["LIBPANDOC_PREFIX"] = str(prefix)
+if os.environ.get("LIBPANDOC_RPATH") == "1":  # what this variable used to take
+    del os.environ["LIBPANDOC_RPATH"]
 abi3 = not sysconfig.get_config_var("Py_GIL_DISABLED")
 
 pyodide = os.environ.get("LIBPANDOC_PYODIDE") == "1"
@@ -73,17 +69,15 @@ def license_files() -> list[str]:
 
 
 setup(
-    ext_modules=[] if pyodide else [
-        Extension(
+    rust_extensions=[] if pyodide else [
+        RustExtension(
             "libpandoc._core",
-            sources=["src/libpandoc/_core.c"],
-            include_dirs=[str(prefix / "include")],
-            library_dirs=[str(prefix / "lib")],
-            libraries=["pandoc"],
-            runtime_library_dirs=runtime_dirs,
-            extra_link_args=link_args,
-            define_macros=[("Py_LIMITED_API", "0x030B0000")] if abi3 else [],
+            path="rust/Cargo.toml",
+            binding=Binding.PyO3,
             py_limited_api=abi3,
+            features=["abi3"] if abi3 else [],
+            args=["--locked"],
+            debug=False,
         )
     ],
     package_data={"libpandoc": ["_pyodide/*.wasm", "_pyodide/*.mjs"]} if pyodide else {},

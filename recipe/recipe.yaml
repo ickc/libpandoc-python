@@ -23,11 +23,13 @@ build:
 requirements:
   build:
     - ${{ compiler("c") }}
+    - ${{ compiler("rust") }}
   host:
     - python 3.11.*
     - python-abi3
     - pip
     - setuptools >=77
+    - setuptools-rust >=1.10
     - wheel
     - libpandoc
   run:

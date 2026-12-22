@@ -1,5 +1,5 @@
-"""libpandoc.wasm as ``_core``, in Pyodide: the same functions as the C
-extension (``_core.c``), calling libpandoc's C ABI in a WebAssembly module
+"""libpandoc.wasm as ``_core``, in Pyodide: the same functions as the Rust
+extension (``rust/src/lib.rs``), calling libpandoc's C ABI in a WebAssembly module
 that the browser's (or Node's) engine runs.
 
 ``await libpandoc.load()`` loads the module the wheel for Pyodide carries
@@ -12,7 +12,7 @@ JS module ``libpandoc_wasm``. A host may register one itself before
     const pandoc = await load(wasmUrl);
     pyodide.registerJsModule("libpandoc_wasm", pandoc.abi);
 
-The module is checked as the native library is (``_core.c``): the same
+The module is checked as the native library is: the same
 major version and at least the minor this package needs. No threads or
 JSON filters here, and no pandoc command: libpandoc.wasm has
 ``pandoc_main`` from 1.11, but its standard streams would be the JS host's
@@ -37,8 +37,8 @@ class _NotLoaded:
         )
 
 
-# The libpandoc this package needs, as _core.c's MIN_ABI_VERSION.
-MIN_ABI_VERSION = 1017
+# The libpandoc this package needs, as the native _core's MIN_ABI_VERSION.
+MIN_ABI_VERSION = 1020
 
 
 def _checked(abi: Any) -> Any:
@@ -127,7 +127,7 @@ def _result(r: Any) -> Result:
 
 def _call_filters(call: Callable[[list[Any]], Any], fns: tuple[Callback, ...]) -> Result:
     """``call`` with the filters as JS functions: the first exception a
-    filter raises is re-raised, as the C extension does."""
+    filter raises is re-raised, as the native extension does."""
     error: list[BaseException] = []
 
     def wrap(fn: Callback) -> Callable[[Any, Any], Any]:

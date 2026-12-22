@@ -126,6 +126,21 @@ pandoc.write(f(doc), "plain")
   filters do. Consecutive filters of this process are one exchange with
   pandoc (below).
 
+## Two engines: pfm, and `pandadown:`
+
+[pandadown](https://github.com/ickc/pandadown), a reader and writer of
+Markdown in Rust, is built in. Its formats are taken wherever pandoc's are,
+and pandoc's filters, templates and other formats work with them:
+
+```python
+pandoc.convert(text, from_="pfm+mark", to="docx", output_file="a.docx")
+```
+
+`pfm` is pandoc's Markdown on CommonMark's rules, which only pandadown has.
+`pandadown:commonmark_x` (`:gfm`, `:commonmark`) is pandadown's,
+`commonmark_x` or `pandoc:commonmark_x` pandoc's. Not in the directory
+sandbox yet, nor in Pyodide. libpandoc-rs's README has the details.
+
 ## Consecutive filters
 
 pandoc hands a filter in this process the whole document as its JSON and
@@ -659,8 +674,7 @@ Python and its packages either way. A script runs as a subprocess instead:
 A script runs afresh for each document, in process too: its globals start
 anew each time (a fresh module namespace), as a JSON filter's would in a
 process of its own; only the modules it imports stay imported, with any
-state they keep. (LibPandoc.jl loads a Julia script once per process, and
-its globals live on: reset them for each document there.) A filter given
+state they keep. A filter given
 to `convert` as a function or a `panir.Filter` is the same object for
 every conversion: what it keeps lives as long as this process.
 
@@ -711,7 +725,10 @@ or a staged `dist/` prefix):
 LIBPANDOC_PREFIX=/path/to/prefix pip install .
 ```
 
-It needs libpandoc 1.17 or a later 1.x (libpandoc's rule: the same major
+Building needs Rust 1.97 or newer: the extension (`rust/`) is
+[libpandoc-rs](https://github.com/ickc/libpandoc-rs) for Python.
+
+It needs libpandoc 1.20 or a later 1.x (libpandoc's rule: the same major
 version, a minor at least as large), checked when the package is imported,
 for libpandoc.wasm in Pyodide too. The extension then finds the library in
 that prefix when it runs (an RPATH). `LIBPANDOC_RPATH` sets another, e.g. `$ORIGIN/...` relative to the
