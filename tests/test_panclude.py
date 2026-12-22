@@ -325,7 +325,6 @@ def test_a_wasm_filter_given_no_directory_sees_the_content(tree, monkeypatch):
     """The step first, then wasm filters given no directory: parse reads the
     code block's text as the document was read, upper upper-cases it. They
     see the file's text, after the block's own; without the step, never."""
-    pytest.importorskip("wasmtime")
     monkeypatch.delenv("LIBPANDOC_WASM_DIRS", raising=False)
     (tree / "doc" / "doc.md").write_text('```{.parse include="part.txt"}\nbefore the part:\n```\n')
     after = [wasm("parse"), wasm("upper")]
@@ -345,7 +344,6 @@ def test_a_wasm_filters_calls_read_nothing(tree):
     a call naming the step reads nothing, whatever it writes; roots of its
     own are refused. Natively and in the directory sandbox, with the
     conversion's own step given a root holding the canary."""
-    pytest.importorskip("wasmtime")
     doc = tree / "doc" / "doc.md"
     runs = [False]
     if os.path.isfile(os.environ.get("LIBPANDOC_WASM", "")) and sys.platform != "emscripten":
@@ -386,7 +384,6 @@ def test_in_the_directory_sandbox_nothing_outside_the_mounts(tree):
     """The step reads inside its roots as the module sees them (the same
     paths on Unix; /c/... on Windows), and nothing outside the mounted
     directories; a root wider than them is no directory there: an error."""
-    pytest.importorskip("wasmtime")
     doc = tree / "doc"
     mounts = {"read": [str(doc)]}
     secret = named(tree / "secret.txt")

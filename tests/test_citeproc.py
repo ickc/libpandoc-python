@@ -10,7 +10,6 @@ pandocrs/tests/cli.rs, ported.
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import subprocess
 import sys
@@ -23,13 +22,12 @@ from libpandoc._wasmfilter import WasmFilterError
 
 FILTERS = os.environ.get("LIBPANDOC_WASM_FILTERS", "")
 needs_filters = pytest.mark.skipif(
-    sys.platform == "emscripten" or not FILTERS or importlib.util.find_spec("wasmtime") is None,
-    reason="wasm filters: wasmtime, and LIBPANDOC_WASM_FILTERS set to libpandoc-rs's filters")
+    sys.platform == "emscripten" or not FILTERS,
+    reason="set LIBPANDOC_WASM_FILTERS to libpandoc-rs's filters")
 WASM = os.environ.get("LIBPANDOC_WASM", "")
 needs_wasm = pytest.mark.skipif(
-    sys.platform == "emscripten" or not os.path.isfile(WASM)
-    or importlib.util.find_spec("wasmtime") is None,
-    reason="the directory sandbox: wasmtime, and LIBPANDOC_WASM set to libpandoc.wasm")
+    sys.platform == "emscripten" or not os.path.isfile(WASM),
+    reason="set LIBPANDOC_WASM to libpandoc.wasm")
 
 BIB = ("@article{key, title={BIB-OK}, journal={Journal of Long Names}, "
        "author={Author, A.}, year={2000}}\n")
@@ -188,5 +186,5 @@ def test_pandocpy(lab):
         assert b"canary.bib' not found" in r.stderr, (args, env, r)
 
 
-if sys.platform == "emscripten":  # no wasmtime, no processes in Pyodide
+if sys.platform == "emscripten":  # no processes in Pyodide
     pytestmark = pytest.mark.skip

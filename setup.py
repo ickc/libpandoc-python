@@ -12,9 +12,9 @@ The wheel's licence files: the package's own (COPYING.md, the GPL), and
 those of the libpandoc it bundles, from the prefix: libpandoc's COPYING.md
 and THIRD-PARTY-NOTICES (what libpandoc is built from, and the C libraries
 a repair tool grafts beside it: GMP, libffi; on musl libstdc++ and libgcc),
-or for Pyodide libpandoc.wasm's notices; copied into libpandoc-licenses/.
-A prefix without them (a development build, conda's, which doesn't bundle
-libpandoc) gives the package's own only.
+or for Pyodide libpandoc.wasm's notices; copied into libpandoc-licenses/. A
+prefix may lack them (a development build; conda's, which doesn't bundle
+libpandoc). And those of the Rust crates in the extension (scripts/notices).
 """
 
 import os
@@ -58,7 +58,8 @@ def license_files() -> list[str]:
     if pyodide:
         given = [Path("src/libpandoc/_pyodide/libpandoc-wasm-THIRD-PARTY-NOTICES.txt")]
     else:
-        given = [prefix / "COPYING.md", prefix / "THIRD-PARTY-NOTICES"]
+        given = [prefix / "COPYING.md", prefix / "THIRD-PARTY-NOTICES",
+                 Path("rust/RUST-NOTICES.txt")]
     files = ["COPYING.md"]
     for f in given:
         if f.is_file():

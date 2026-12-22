@@ -1,0 +1,31 @@
+# cargo-about's configuration (scripts/notices). The licences of the Rust crates
+# linked into the extension (rust/), each listed: a new one fails until it is
+# read and added here. For a crate offering a choice (`MIT OR Apache-2.0`) one
+# accepted licence is enough, so the others are not listed.
+accepted = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+    # libpandoc-rs's and pandadown's, as this package's own
+    "GPL-2.0-or-later",
+]
+
+# The wheels' platforms.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+
+ignore-dev-dependencies = true
+ignore-build-dependencies = true

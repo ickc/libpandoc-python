@@ -76,8 +76,8 @@ pandoc.write(f(doc), "plain")
   conversion; a new thread for each call cost 70 µs). Measured: 35 to 60
   ms from the signal to the process's end, natively and in the sandbox.
   Loading libpandoc.wasm can't be interrupted: Ctrl-C (or a cancel) while
-  the sandbox loads it stops the call once it has loaded, up to 0.25 s
-  later from wasmtime's cache, up to its first compilation's 20 s
+  the sandbox loads it stops the call once it has loaded, milliseconds
+  later if it is compiled already, up to its first compilation's 20 s
   otherwise. `pandocpy` dies on Ctrl-C at once, as
   pandoc does.
 - **Threads:** the GIL is released while pandoc runs, so conversions in
@@ -249,10 +249,10 @@ seen in this package's tests or by hand):
 
 `filters=["foo.wasm"]` (or `WasmFilter(path)`), and `pandocpy -F
 foo.wasm`, run a filter compiled to WebAssembly in this process, with
-wasmtime (`pip install libpandoc[wasm]`): a pandoc JSON filter built for
+wasmtime: a pandoc JSON filter built for
 WASI (`wasm32-wasip1`), such as any [panir](https://github.com/ickc/panir)
 Rust filter; see [libpandoc-rs](https://github.com/ickc/libpandoc-rs). The
-same file runs in pandocrs, pandocjl and libpandoc.wasm (browsers
+same file runs in pandocrs and libpandoc.wasm (browsers
 included), and under pandoc itself through a wrapper.
 
 It runs sandboxed, whatever pandoc's options. Python, Lua and JSON filters
@@ -461,7 +461,7 @@ is all or nothing: the document reads no file at all, not even its own
 images.
 
 A **directory sandbox** is a container at the level of mounts: pandoc runs
-whole inside libpandoc.wasm under wasmtime (`pip install libpandoc[wasm]`)
+whole inside libpandoc.wasm under wasmtime
 and sees only the directories you list, as a container sees only its
 mounts. It is libpandoc-rs's, with the same settings and rules.
 
@@ -483,8 +483,7 @@ a variable set but empty, or an empty list, mounts nothing. A private
 temporary directory. No network, no programs. Of the environment, only
 `SOURCE_DATE_EPOCH` (for a reproducible docx, odt or epub). Nothing else:
 **not the user data directory, not `PANDOC_DATA_DIRS`**: list them if
-pandoc is to find your templates and filters there. Without wasmtime the
-setting is refused, never ignored.
+pandoc is to find your templates and filters there.
 
 **Everything pandoc reads must be in a mounted directory**: what the
 document names, and what you name too (input files, template, CSS,
@@ -567,14 +566,14 @@ cache (`~/.cache/libpandoc/continuous`; `~/Library/Caches` on macOS,
 `SHA256SUMS`. A cached module older than this package needs fails, naming
 the file to remove. Its **first compilation takes about 20 s and 8 GB of
 memory**, RAM and swap together (no setting of wasmtime's lowers that;
-with less, the process is killed); wasmtime's cache (`~/.cache/wasmtime`)
-keeps the result (64 MB), and later processes load it in 0.25 s.
+with less, the process is killed); the result (about 430 MB) is kept in
+`~/.cache/libpandoc/compiled`, or the like, and mapped by later processes
+in milliseconds. libpandoc-rs and `para` share it.
 
 **What it costs** (pandoc's MANUAL, markdown to HTML, one run of
-`pandocpy`): 2.1 s and 1.07 GB at most against 0.64 s and 0.36 GB
-natively; in a process that has loaded the module, 1.85 s a conversion
-against 0.25 s, and a small one takes 6 ms. The first run: 19.5 s and
-7.9 GB.
+`pandocpy`): 0.62 s and 0.56 GB at most against 0.14 s and 0.23 GB
+natively; in a process that has loaded the module, 0.46 s a conversion
+against 0.09 s, and a small one takes 3 ms. The first run compiles, as above.
 
 **For real isolation**, run the conversion where only the directory
 exists, a container at least, a virtual machine better:

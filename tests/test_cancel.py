@@ -12,7 +12,6 @@ that a cancel that doesn't work fails the test rather than hanging it).
 from __future__ import annotations
 
 import contextvars
-import importlib.util
 import os
 import signal
 import subprocess
@@ -40,9 +39,8 @@ needs_signals = pytest.mark.skipif(sys.platform in ("emscripten", "win32"),
                                    reason="SIGINT to a child process: POSIX")
 WASM = os.environ.get("LIBPANDOC_WASM", "")
 needs_wasm = pytest.mark.skipif(
-    sys.platform == "emscripten" or not os.path.isfile(WASM)
-    or importlib.util.find_spec("wasmtime") is None,
-    reason="the directory sandbox: wasmtime, and LIBPANDOC_WASM set to libpandoc.wasm")
+    sys.platform == "emscripten" or not os.path.isfile(WASM),
+    reason="set LIBPANDOC_WASM to libpandoc.wasm")
 
 
 def cancel_after(token: CancelToken, seconds: float) -> threading.Timer:
@@ -213,13 +211,9 @@ def test_pandoc_is_told_first(monkeypatch):
 
 
 @needs_wasm
-def test_the_directory_sandbox_stops_when_a_filter_returns(monkeypatch):
+def test_the_directory_sandbox_stops_when_a_filter_returns():
     """In the sandbox, a filter that returns after its token was cancelled
-    ends the call as cancelled, though ``cancel`` hasn't advanced the epoch
-    yet (here: never), which a short conversion could outrun."""
-    from libpandoc import _cancel
-
-    monkeypatch.setattr(_cancel, "interrupt", lambda: None)
+    ends the call as cancelled, however short the rest of it."""
     t = CancelToken()
     e, _ = timed(pandoc.convert, "x", to="html", filters=[lambda doc: t.cancel()], cancel=t,
                  sandbox={"read": [], "timeout": 0})

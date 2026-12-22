@@ -1,8 +1,13 @@
 """pandadown's formats (libpandoc-rs registers them): pfm and pandadown:NAME."""
 
+import os
+
 import pytest
 
 import libpandoc as pandoc
+
+needs_wasm = pytest.mark.skipif(not os.environ.get("LIBPANDOC_WASM"),
+                                reason="LIBPANDOC_WASM names no libpandoc.wasm")
 
 
 def test_pfm_is_read_and_written():
@@ -30,3 +35,11 @@ def test_the_name_says_the_engine():
     assert pandoc.convert("*a*", from_="pfm", to="pandoc:docx").startswith(b"PK")
     with pytest.raises(pandoc.PandocError, match="nonesuch"):
         pandoc.convert("a", from_="pfm+nonesuch", to="html")
+
+
+@needs_wasm
+def test_pfm_in_the_directory_sandbox():
+    sandbox = {"read": []}
+    assert pandoc.convert("==a==", from_="pfm+mark", to="html", sandbox=sandbox) == (
+        "<p><mark>a</mark></p>\n")
+    assert pandoc.convert("*a*", from_="html", to="pfm", sandbox=sandbox) == "\\*a\\*\n"

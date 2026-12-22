@@ -15,7 +15,6 @@ and saying which it got ("latex:IO": both), and what it was told
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import subprocess
@@ -31,9 +30,8 @@ import libpandoc as pandoc
 
 WASM = os.environ.get("LIBPANDOC_WASM", "")
 needs_wasm = pytest.mark.skipif(
-    sys.platform == "emscripten" or not os.path.isfile(WASM)
-    or importlib.util.find_spec("wasmtime") is None,
-    reason="the directory sandbox: wasmtime, and LIBPANDOC_WASM set to libpandoc.wasm")
+    sys.platform == "emscripten" or not os.path.isfile(WASM),
+    reason="set LIBPANDOC_WASM to libpandoc.wasm")
 needs_processes = pytest.mark.skipif(sys.platform == "emscripten", reason="no processes")
 
 OPEN = "latex:IO rst:IO org:IO|False"
@@ -318,8 +316,8 @@ def test_pandocpy_an_installed_filter(lab, tmp_path, monkeypatch):
 WASM_FILTERS = os.environ.get("LIBPANDOC_WASM_FILTERS", "")
 
 
-@pytest.mark.skipif(not WASM_FILTERS or importlib.util.find_spec("wasmtime") is None,
-                    reason="wasm filters: LIBPANDOC_WASM_FILTERS and wasmtime")
+@pytest.mark.skipif(not WASM_FILTERS,
+                    reason="set LIBPANDOC_WASM_FILTERS to libpandoc-rs's filters")
 @pytest.mark.parametrize("options, told", [
     ({}, "false"), ({"sandbox": True}, "true"),
     pytest.param({"sandbox": "directory"}, "true", marks=needs_wasm),

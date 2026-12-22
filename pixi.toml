@@ -12,7 +12,6 @@ rust = ">=1.97"
 wheel = "*"
 pytest = "*"
 ruff = "*"
-wasmtime-py = ">=50.0.0,<51"
 
 [tasks]
 # panir from a checkout next to this one (as in project-libpandoc)

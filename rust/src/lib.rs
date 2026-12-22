@@ -12,10 +12,13 @@
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use libpandoc::CancelToken;
+use libpandoc::binding::sandboxed::{self, Dirs, limit_memory, limit_time};
 use libpandoc::binding::{self, Answer, Hook};
+use libpandoc::wasm;
 use pyo3::exceptions::{PyImportError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyTuple};
@@ -224,6 +227,145 @@ fn cancel_token_free(py: Python<'_>, token: i64) {
     });
 }
 
+/// A directory sandbox: (read, write, timeout, max_memory), the directories
+/// and the limits (None: the environment's; 0: none).
+type Sandbox = (Vec<PathBuf>, Vec<PathBuf>, Option<f64>, Option<u64>);
+
+fn dirs((read, write, timeout, max_memory): Sandbox) -> Dirs {
+    Dirs {
+        read,
+        write,
+        timeout,
+        max_memory,
+    }
+}
+
+/// convert_filters in the directory sandbox; the cancel token, if any, beside
+/// the options, never in them
+#[pyfunction]
+fn sandbox_convert<'py>(
+    py: Python<'py>,
+    sandbox: Sandbox,
+    options: &[u8],
+    input: Option<&[u8]>,
+    filters: &Bound<'py, PyTuple>,
+    token: Option<i64>,
+) -> PyResult<Result5<'py>> {
+    let run =
+        |hooks: &mut [Hook<'_>]| sandboxed::convert(dirs(sandbox), options, input, hooks, token);
+    answer(py, Ok(with_filters(py, filters, run)?))
+}
+
+/// convert_args in the directory sandbox
+#[pyfunction]
+fn sandbox_convert_args<'py>(
+    py: Python<'py>,
+    sandbox: Sandbox,
+    args: &Bound<'py, PyTuple>,
+    input: Option<&[u8]>,
+) -> PyResult<Result5<'py>> {
+    let args = strings(args)?;
+    let run = || sandboxed::convert_args(dirs(sandbox), &borrowed(&args), input);
+    answer(py, Ok(py.detach(run)))
+}
+
+/// main in the directory sandbox: (status, None), or (1, why) for a failure
+/// of the sandbox's own
+#[pyfunction]
+fn sandbox_main(
+    py: Python<'_>,
+    sandbox: Sandbox,
+    argv: &Bound<'_, PyTuple>,
+    filters: Option<&[u8]>,
+    callbacks: &Bound<'_, PyTuple>,
+) -> PyResult<(i32, Option<String>)> {
+    let args = strings(argv)?;
+    let run =
+        |hooks: &mut [Hook<'_>]| sandboxed::main(dirs(sandbox), &borrowed(&args), filters, hooks);
+    Ok(match with_filters(py, callbacks, run)? {
+        Ok(status) => (status, None),
+        Err(e) => (1, Some(e.message)),
+    })
+}
+
+/// give_wasm(path) -> None: the libpandoc.wasm to use when $LIBPANDOC_WASM
+/// names none
+#[pyfunction]
+fn give_wasm(path: PathBuf) {
+    sandboxed::give_wasm(path);
+}
+
+/// A wasm filter, compiled; its arguments checked by libpandoc.WasmFilter.
+#[pyclass(frozen, module = "libpandoc._core")]
+struct WasmFilter(wasm::WasmFilter);
+
+#[pymethods]
+impl WasmFilter {
+    /// Each None: what the environment's variable says when it runs; `env`:
+    /// names, each with its value or None for this process's.
+    #[new]
+    fn new(
+        py: Python<'_>,
+        path: PathBuf,
+        dirs: Option<Vec<PathBuf>>,
+        preopens: Option<Vec<(PathBuf, String, bool)>>,
+        env: Option<Vec<(String, Option<String>)>>,
+        timeout: Option<f64>,
+        max_memory: Option<u64>,
+    ) -> PyResult<Self> {
+        py.detach(|| {
+            let mut f = wasm::WasmFilter::from_file(path)?;
+            if dirs.is_some() || preopens.is_some() {
+                f = f.no_files();
+            }
+            // (the program's own names win)
+            for (host, guest, writable) in preopens.unwrap_or_default() {
+                f = f.preopen(host, &guest, writable);
+            }
+            if let Some(dirs) = dirs {
+                f = f.dirs(dirs);
+            }
+            if let Some(env) = env {
+                f = f.no_env();
+                for (name, value) in env {
+                    f = match value {
+                        Some(v) => f.envs([(name, v)])?,
+                        None => f.pass_env([name])?,
+                    };
+                }
+            }
+            if let Some(t) = timeout {
+                f = f.timeout(limit_time(t));
+            }
+            if let Some(n) = max_memory {
+                f = f.max_memory(limit_memory(n));
+            }
+            Ok(WasmFilter(f))
+        })
+        .map_err(|e: Box<dyn std::error::Error + Send + Sync>| PyValueError::new_err(e.to_string()))
+    }
+
+    /// run(doc: bytes, context: bytes, stderr) -> bytes: the filter on a
+    /// document, its standard error given to stderr(bytes) as it writes it
+    fn run<'py>(
+        &self,
+        py: Python<'py>,
+        doc: &[u8],
+        context: &[u8],
+        stderr: Py<PyAny>,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        let f = self.0.clone().stderr_to(move |b| {
+            Python::attach(|py| {
+                // (nowhere to say that saying it failed)
+                let _ = stderr.call1(py, (PyBytes::new(py, b),));
+            });
+        });
+        let out = py.detach(|| binding::run_wasm(&f, doc, context));
+        out.map(|b| PyBytes::new(py, &b))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+}
+
 /// abi_version() -> int: LIBPANDOC_ABI_VERSION of the loaded library
 #[pyfunction]
 fn abi_version() -> i32 {
@@ -247,5 +389,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cancel, m)?)?;
     m.add_function(wrap_pyfunction!(cancel_token_free, m)?)?;
     m.add_function(wrap_pyfunction!(abi_version, m)?)?;
+    m.add_function(wrap_pyfunction!(sandbox_convert, m)?)?;
+    m.add_function(wrap_pyfunction!(sandbox_convert_args, m)?)?;
+    m.add_function(wrap_pyfunction!(sandbox_main, m)?)?;
+    m.add_function(wrap_pyfunction!(give_wasm, m)?)?;
+    m.add_class::<WasmFilter>()?;
     Ok(())
 }

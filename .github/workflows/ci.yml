@@ -129,10 +129,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "LIBPANDOC_WASM_FILTERS=$env:RUNNER_TEMP/libpandoc-rs/filters/target/wasm32-wasip1/release" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
-      # libpandoc.wasm (~60 MB) for the directory sandbox's tests, and
-      # wasmtime's compilation of it (20 s and 8 GB of memory on a desktop,
-      # minutes on a runner), kept between runs until the release's module or
-      # the newest wasmtime (which the tests install) changes
+      # libpandoc.wasm (~60 MB) for the directory sandbox's tests, and its
+      # compiled code (20 s and 8 GB of memory on a desktop, minutes on a
+      # runner), kept between runs until the release's module or the wasmtime
+      # in the extension changes
       - name: libpandoc.wasm (continuous release), which version
         id: wasm
         env:
@@ -141,8 +141,7 @@ jobs:
           digest=$(gh release view "$LIBPANDOC_RELEASE" -R "$LIBPANDOC_REPO" --json assets \
             -q '.assets[] | select(.name == "libpandoc.wasm") | .digest')
           echo "sha256=${digest#sha256:}" >> "$GITHUB_OUTPUT"
-          wasmtime=$(curl -fsSL https://pypi.org/pypi/wasmtime/json \
-            | "$PY311" -c 'import json, sys; print(json.load(sys.stdin)["info"]["version"])')
+          wasmtime=$(awk '/^name = "wasmtime"$/ { getline; gsub(/"/, ""); print $3 }' rust/Cargo.lock)
           echo "wasmtime=$wasmtime" >> "$GITHUB_OUTPUT"
           echo "LIBPANDOC_WASM=$RUNNER_TEMP/libpandoc-wasm/libpandoc.wasm" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
@@ -150,10 +149,10 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/libpandoc-wasm
-            ~/.cache/wasmtime
-            ~/Library/Caches/BytecodeAlliance.wasmtime
-            ~/AppData/Local/BytecodeAlliance/wasmtime
-          key: libpandoc-wasm-${{ runner.os }}-${{ runner.arch }}-${{ steps.wasm.outputs.sha256 }}-wasmtime-${{ steps.wasm.outputs.wasmtime }}
+            ~/.cache/libpandoc/compiled
+            ~/Library/Caches/libpandoc/compiled
+            ~/AppData/Local/libpandoc/compiled
+          key: libpandoc-compiled-${{ runner.os }}-${{ runner.arch }}-${{ steps.wasm.outputs.sha256 }}-wasmtime-${{ steps.wasm.outputs.wasmtime }}
       # checked against the release's SHA256SUMS and attestation
       - name: libpandoc.wasm (download)
         if: steps.wasm-cache.outputs.cache-hit != 'true'
@@ -161,15 +160,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/fetch-libpandoc.sh "$RUNNER_TEMP/libpandoc-wasm" libpandoc.wasm
 
+      - name: The Rust crates' notices are current
+        if: matrix.subdir == 'linux-64'
+        run: |
+          v=0.8.4 t=x86_64-unknown-linux-musl
+          f="cargo-about-$v-$t.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$f" "https://github.com/EmbarkStudios/cargo-about/releases/download/$v/$f"
+          echo "$ABOUT_SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/about"
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/about" --strip-components=1 "cargo-about-$v-$t/cargo-about"
+          PATH="$RUNNER_TEMP/about:$PATH" scripts/notices --check
+        env:
+          ABOUT_SHA256: c7381aa0cdc41fc0ee662cec8daa260da7817ad8ddea04cd4ddad425460adf14
+
       # what the wheels bundle, with its licences: libpandoc's COPYING.md
       # and THIRD-PARTY-NOTICES (which cover the libraries auditwheel,
       # delocate and delvewheel graft: GMP, libffi; on musl libstdc++ and
-      # libgcc), beside the package's own
+      # libgcc) and the extension's Rust crates', beside the package's own
       - name: The wheels carry libpandoc's licence and notices
         run: |
           for w in wheelhouse/*.whl; do
             "$PY311" -c 'import sys, zipfile; n = zipfile.ZipFile(sys.argv[1]).namelist(); missing = [f for f in sys.argv[2:] if not any(x.endswith(".dist-info/licenses/" + f) for x in n)]; sys.exit(f"{sys.argv[1]}: no {missing}" if missing else 0)' \
-              "$w" COPYING.md libpandoc-licenses/COPYING.md libpandoc-licenses/THIRD-PARTY-NOTICES
+              "$w" COPYING.md libpandoc-licenses/COPYING.md libpandoc-licenses/THIRD-PARTY-NOTICES \
+              libpandoc-licenses/RUST-NOTICES.txt
           done
 
       - name: Test the wheel
@@ -183,7 +196,7 @@ jobs:
             v=venv$(basename "$(dirname "$py")")-$RANDOM
             "$py" -m venv "$v"
             if [[ $RUNNER_OS == Windows ]]; then bin=Scripts; else bin=bin; fi
-            "$v/$bin/python" -m pip install "$PANIR" pytest panflute pandocfilters wasmtime
+            "$v/$bin/python" -m pip install "$PANIR" pytest panflute pandocfilters
             # the abi3 wheel, or the free-threaded one
             "$v/$bin/python" -m pip install --no-index --find-links wheelhouse libpandoc
             (cd tests && "../$v/$bin/python" -m pytest -v -p no:cacheprovider --rootdir=. .)

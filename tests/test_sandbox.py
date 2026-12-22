@@ -3,7 +3,7 @@ libpandoc-rs's tests (libpandoc/tests/sandbox.rs, pandocrs/tests/sandbox.rs)
 ported: the attack suite of the project's sandbox study, as data, run in
 libpandoc.wasm with one directory mounted, and the rules of the mounts.
 
-Needs wasmtime and libpandoc.wasm ($LIBPANDOC_WASM); the wasm filter tests
+Needs libpandoc.wasm ($LIBPANDOC_WASM); the wasm filter tests
 libpandoc-rs's filters ($LIBPANDOC_WASM_FILTERS). The lab, made once: `work`
 (mounted, and the working directory), `secret` beside it (canaries,
 harmless files whose text says CANARY), `outside` (files the options name,
@@ -32,7 +32,6 @@ from timing import quick
 import libpandoc as pandoc
 from libpandoc import _sandbox
 
-pytest.importorskip("wasmtime")
 WASM = os.environ.get("LIBPANDOC_WASM", "")
 FILTERS = os.environ.get("LIBPANDOC_WASM_FILTERS", "")
 pytestmark = pytest.mark.skipif(
@@ -129,7 +128,7 @@ def lab(tmp_path_factory):
             conn.close()
 
     threading.Thread(target=serve, daemon=True).start()
-    _sandbox._module()  # compiled (or loaded from wasmtime's cache) once
+    _sandbox._module()  # compiled (or mapped from the cache) once
     cwd = os.getcwd()
     # relative paths resolve from `work`, as pandoc run there would
     os.chdir(lab.work)
@@ -857,23 +856,18 @@ def test_the_variables_named_reach_wasm_filters_only(lab, monkeypatch):
         assert (told["sandbox"], told["test-env"]) == ("true", given), told
 
 
-def test_without_wasmtime_it_is_refused(lab, monkeypatch):
-    """Without wasmtime the setting is refused, never ignored."""
-    monkeypatch.setitem(sys.modules, "wasmtime", None)
-    with pytest.raises(pandoc.PandocError, match="wasmtime"):
-        pandoc.convert("x", to="html", sandbox={"read": []})
-    monkeypatch.setenv("LIBPANDOC_SANDBOX", ".")
-    with pytest.raises(pandoc.PandocError, match="wasmtime"):
-        pandoc.run(["-t", "html"], input="x")
-
-
 def test_the_module_is_checked(lab, tmp_path, monkeypatch):
     """A module this package can't use fails, naming what to do; a download
     is checked against the release's SHA256SUMS and written whole."""
-    with pytest.raises(pandoc.PandocError, match="remove /x/libpandoc.wasm"):
-        monkeypatch.delenv("LIBPANDOC_WASM")
-        _sandbox._checked_abi(1001, "/x/libpandoc.wasm")
+    old = "libpandoc.wasm 1.1 is loaded, and this program needs libpandoc.wasm 1.20 or a later 1.x"
+    assert _sandbox._hinted(old, "/x/libpandoc.wasm").endswith(
+        "remove /x/libpandoc.wasm, and the current one is downloaded")
+    assert _sandbox._hinted(old, None).endswith("set LIBPANDOC_WASM to another")
+    assert _sandbox._hinted("libpandoc.wasm: pandoc didn't start", None).endswith("start")
     monkeypatch.setenv("LIBPANDOC_WASM", str(tmp_path / "nope.wasm"))
+    with pytest.raises(pandoc.PandocError, match="nope.wasm: "):
+        pandoc.convert("x", to="html", sandbox={"read": []})
+    (tmp_path / "nope.wasm").write_bytes(b"\0asm-not-really")
     with pytest.raises(pandoc.PandocError, match="not libpandoc.wasm"):
         pandoc.convert("x", to="html", sandbox={"read": []})
     import hashlib
@@ -1098,12 +1092,3 @@ def test_pandocpy_a_large_standard_input(lab):
     status, out, err = pandocpy(lab, ["-f", "markdown", "-t", "plain"],
                                 "Some *words* here.\n\n" * 20_000, HERE)
     assert status == 0 and out.count("Some words here.") == 20_000, err
-
-
-def test_pandocpy_without_wasmtime_it_is_refused(lab):
-    code = ("import sys; sys.modules['wasmtime'] = None\n"
-            "from libpandoc import cli; sys.exit(cli.main(sys.argv[1:]))")
-    for var in ("LIBPANDOC_SANDBOX", "LIBPANDOC_SANDBOX_WRITE"):
-        r = subprocess.run([sys.executable, "-c", code, "-t", "plain"], input=b"x", check=False,
-                           capture_output=True, cwd=lab.work, env={**os.environ, var: "."}, timeout=60)
-        assert r.returncode != 0 and r.stdout == b"" and b"wasmtime" in r.stderr, r
