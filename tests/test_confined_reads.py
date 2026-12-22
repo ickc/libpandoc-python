@@ -244,6 +244,8 @@ def test_a_subprocess_inherits_no_stale_variable(tmp_path, monkeypatch):
     script = tmp_path / "env.py"
     script.write_text("import json, os, sys\nsys.stdin.read()\n"
                       "print(json.dumps({k: v for k, v in os.environ.items() if k.startswith('PANDOC_')}))\n")
+    for k in [k for k in os.environ if k.startswith("PANDOC_")]:
+        monkeypatch.delenv(k)  # not libpandoc's: conda's pandoc sets PANDOC_DATA_DIR
     monkeypatch.setenv("PANDOC_SANDBOX", "false")
     monkeypatch.setenv("PANDOC_INPUT_FORMAT", "stale")
     told = json.loads(_scripts.subprocess_run(str(script), b"{}", "html", {"PANDOC_VERSION": "x"}))
