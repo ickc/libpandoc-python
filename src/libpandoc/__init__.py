@@ -1,4 +1,4 @@
-"""pandoc as a Python library, in process, through libpandoc's C ABI.
+"""pandoc as a Python library, in process, through libpandoc.
 
     >>> import libpandoc as pandoc
     >>> pandoc.convert("*hi*", from_="markdown", to="html")
@@ -321,7 +321,10 @@ def _text_writers() -> frozenset[str]:
 def _is_text_format(to: Any) -> bool:
     if not isinstance(to, str) or ".lua" in to.lower():  # (a Lua writer's path: my-writer.lua)
         return True
-    return re.split("[+-]", to, maxsplit=1)[0] in _text_writers()
+    name = re.split("[+-]", to, maxsplit=1)[0]
+    # (pandadown's, `pfm` and `pandadown:NAME`, are all text)
+    return (name == "pfm" or name.startswith("pandadown:")
+            or name.removeprefix("pandoc:") in _text_writers())
 
 
 def _output(out: bytes, opts: Mapping[str, Any]) -> str | bytes:

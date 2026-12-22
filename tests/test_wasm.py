@@ -17,7 +17,6 @@ import libpandoc as pandoc
 from libpandoc import WasmFilter
 from libpandoc._wasmfilter import WasmFilterError, parse_memory, parse_timeout
 
-pytest.importorskip("wasmtime")
 WASM = os.environ.get("LIBPANDOC_WASM_FILTERS", "")
 needs_filters = pytest.mark.skipif(
     not WASM, reason="set LIBPANDOC_WASM_FILTERS to libpandoc-rs's filters built for wasm32-wasip1"
@@ -320,14 +319,14 @@ def test_limits(monkeypatch):
     msg = failure(WasmFilter(wasm("misbehave"), timeout=0.3), "```spin\n```")
     assert "its time limit" in msg and quick(time.monotonic() - started, 10)
     msg = failure(WasmFilter(wasm("misbehave"), max_memory=64 << 20), "```hog\n```")
-    assert "memory limit: 67108864 bytes" in msg
+    assert "its limit being 67108864 bytes" in msg
     monkeypatch.setenv("LIBPANDOC_WASM_TIMEOUT", "0.3")
     monkeypatch.setenv("LIBPANDOC_WASM_MAX_MEMORY", "64m")
     assert "its time limit" in failure(wasm("misbehave"), "```spin\n```")
     # (the memory limit with time enough to reach it: on a slow machine the
     # 0.3 s came first)
     monkeypatch.setenv("LIBPANDOC_WASM_TIMEOUT", "30")
-    assert "memory limit: 67108864 bytes" in failure(wasm("misbehave"), "```hog\n```")
+    assert "its limit being 67108864 bytes" in failure(wasm("misbehave"), "```hog\n```")
     assert failure(wasm("upper"), "hi") is None
     # 0: no limit, whatever the environment says
     assert failure(WasmFilter(wasm("upper"), timeout=0, max_memory=0), "hi") is None
@@ -389,51 +388,14 @@ def test_huge_limits_are_no_limits(monkeypatch):
     assert failure(wasm("upper"), big) is None
 
 
-# A WASI command writing 64 MiB to a descriptor, in blocks of 64 KiB; it
-# exits with status 7 if a write fails.
-FLOOD = """
-(module
-  (import "wasi_snapshot_preview1" "fd_write" (func $w (param i32 i32 i32 i32) (result i32)))
-  (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32)))
-  (memory (export "memory") 2)
-  (func (export "_start") (local $i i32)
-    (i32.store (i32.const 0) (i32.const 65536))
-    (i32.store (i32.const 4) (i32.const 65536))
-    (loop $l
-      (if (call $w (i32.const FD) (i32.const 0) (i32.const 1) (i32.const 8))
-        (then (call $exit (i32.const 7))))
-      (local.set $i (i32.add (local.get $i) (i32.const 1)))
-      (br_if $l (i32.lt_u (local.get $i) (i32.const 1024))))))
-"""
-
-
-@pytest.mark.parametrize("fd, stream", [(1, "output"), (2, "error")])
-def test_its_output_is_capped_as_its_memory(tmp_path, capfd, fd, stream):
+@needs_filters
+@pytest.mark.parametrize("kind, stream", [("flood", "output"), ("flood-error", "error")])
+def test_its_output_is_capped_as_its_memory(capfd, kind, stream):
     """A filter limited to 16 MiB kept 512 MiB of standard output in this
     process (its peak 1.7 GiB), and wrote freely to its standard error."""
-    f = tmp_path / "flood.wat"
-    f.write_text(FLOOD.replace("FD", str(fd)))
-    msg = failure(WasmFilter(f, max_memory=16 << 20), "x")
+    msg = failure(WasmFilter(wasm("misbehave"), max_memory=16 << 20), f"```{kind}\n```")
     assert msg is not None and f"to its standard {stream}" in msg, msg
     assert len(capfd.readouterr().err) <= 16 << 20
-
-
-@needs_filters
-def test_the_clock_waits_while_no_timed_filter_runs():
-    """It woke 100 times a second for the rest of the process's life."""
-    from libpandoc import _wasmfilter
-
-    assert failure(WasmFilter(wasm("upper"), timeout=5), "x") is None
-    engine, ticks = _wasmfilter.engine(), []
-    tick = engine.increment_epoch
-    engine.increment_epoch = lambda: (ticks.append(1), tick())
-    try:
-        time.sleep(0.3)
-        assert ticks == []
-        assert failure(WasmFilter(wasm("misbehave"), timeout=0.3), "```spin\n```") is not None
-        assert ticks
-    finally:
-        del engine.increment_epoch
 
 
 @needs_filters
@@ -480,55 +442,15 @@ def test_wasm_filters_in_threads():
 @needs_filters
 def test_pandocpy_with_a_failing_wasm_filter_exits(tmp_path):
     """As pandoc's status for a failed filter, the run's last call into
-    Python made before the interpreter's exit (see the test below: it came
-    after it in 1 process in 9 on macOS, SIGSEGV; 3.11 aborted)."""
+    Python made before the interpreter's exit (it came after
+    it in 1 process in 9 on macOS, SIGSEGV; 3.11 aborted)."""
     r = subprocess.run([sys.executable, "-m", "libpandoc", "-t", "plain", "-F", wasm("include")],
                        input=b"```include\nnonesuch.txt\n```\n", capture_output=True,
                        cwd=tmp_path, timeout=120, check=False)
     assert r.returncode == 83, r.stderr
 
 
-FREED_SCRIPT = """\
-import os, sys, weakref
-import libpandoc, panir
-from libpandoc import _wasmfilter
-
-os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
-held, refs, capped = 0, [], _wasmfilter._capped
-
-def watched(*args):  # the callbacks wasmtime is given, watched
-    sink, over = capped(*args)
-    refs.append(weakref.ref(sink))
-    return sink, over
-
-_wasmfilter._capped = watched
-f = libpandoc.WasmFilter(sys.argv[1])
-doc = panir.dumps(libpandoc.read("```include\\nnonesuch.txt\\n```\\n")).encode()
-for _ in range(20):
-    refs.clear()
-    try:
-        f.run(doc, {"format": "plain"})
-    except _wasmfilter.WasmFilterError:
-        pass
-    held += any(r() is not None for r in refs)
-print(held)
-"""
-
-
-@needs_filters
-@pytest.mark.skipif(not hasattr(os, "sched_setaffinity"), reason="one CPU for a process: Linux")
-def test_a_run_ends_once_wasmtime_has_freed_its_callbacks(tmp_path):
-    """wasmtime frees a run's standard output and error callbacks on a
-    thread of its own (tokio's) after the store is closed, calling Python:
-    after the interpreter's exit, that crashed it. A run waits for it. In a
-    process on one CPU that thread runs late: without the wait, 19 runs in
-    20 returned with the callbacks still held."""
-    r = subprocess.run([sys.executable, "-c", FREED_SCRIPT, wasm("include")], capture_output=True,
-                       text=True, cwd=tmp_path, timeout=120, check=False)
-    assert r.returncode == 0 and r.stdout.strip() == "0", r
-
-
-if sys.platform == "emscripten":  # no wasmtime in Pyodide
+if sys.platform == "emscripten":  # no wasm filters in Pyodide
     pytestmark = pytest.mark.skip
 
 

@@ -21,19 +21,13 @@ VAR = _run.VAR
 HINT = "(its input is what filters[{}] wrote, unchecked: LIBPANDOC_SEPARATE_FILTERS=1 has pandoc check it)"
 
 WASM = os.environ.get("LIBPANDOC_WASM_FILTERS", "")
-try:
-    import wasmtime  # noqa: F401
-
-    _has_wasmtime = True
-except ImportError:
-    _has_wasmtime = False
 needs_filters = pytest.mark.skipif(
-    not (WASM and _has_wasmtime),
-    reason="wasm filters: wasmtime, and LIBPANDOC_WASM_FILTERS set to libpandoc-rs's filters")
+    not WASM,
+    reason="set LIBPANDOC_WASM_FILTERS to libpandoc-rs's filters")
 SANDBOX = os.environ.get("LIBPANDOC_WASM", "")
 needs_sandbox = pytest.mark.skipif(
-    not (SANDBOX and _has_wasmtime),
-    reason="the directory sandbox: wasmtime, and LIBPANDOC_WASM set to libpandoc.wasm")
+    not SANDBOX,
+    reason="set LIBPANDOC_WASM to libpandoc.wasm")
 
 
 def wasm(name: str) -> str:

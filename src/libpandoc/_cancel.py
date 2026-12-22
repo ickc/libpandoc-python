@@ -32,7 +32,6 @@ from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
 from . import _core  # (in Pyodide, libpandoc.wasm's: the package's _core)
-from ._wasmfilter import interrupt
 
 T = TypeVar("T")
 
@@ -72,14 +71,12 @@ class CancelToken:
         """Stop every call using this token, running or to come. From any
         thread (not a signal handler's own C code: Python's handlers, which
         run on the main thread, may call it)."""
-        # pandoc first, then the flag: once ``cancelled`` says so, pandoc
-        # knows (a filter that sees it and returns can't let a short
-        # conversion end well); the flag before the epoch advances, which
-        # has the directory sandbox look at it
+        # pandoc first (and the directory sandbox), then the flag: once
+        # ``cancelled`` says so, pandoc knows (a filter that sees it and
+        # returns can't let a short conversion end well)
         if self._id:
             _core.cancel(self._id)
         self._cancelled = True
-        interrupt()
 
     @property
     def cancelled(self) -> bool:

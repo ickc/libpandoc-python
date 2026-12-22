@@ -7,10 +7,11 @@ platforms = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64", "win-64"]
 python = ">=3.11"
 pip = "*"
 setuptools = ">=77"
+setuptools-rust = ">=1.10"
+rust = ">=1.97"
 wheel = "*"
 pytest = "*"
 ruff = "*"
-wasmtime-py = ">=50.0.0,<51"
 
 [tasks]
 # panir from a checkout next to this one (as in project-libpandoc)
