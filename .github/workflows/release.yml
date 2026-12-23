@@ -1,0 +1,137 @@
+# Publish libpandoc to PyPI when a tag vVERSION is pushed, then make a GitHub
+# release with the same files. PyPI trusts this workflow (trusted publishing,
+# OpenID Connect): no token is stored. The setup is in RELEASING.md. Started by
+# hand, it is a rehearsal: everything is built and checked, nothing published.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version, the CHANGELOG has it, PyPI has panir
+        id: v
+        env:
+          RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version=$(python3 scripts/release.py version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$RELEASE" = true ]; then
+            [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, but the package is $version"; exit 1; }
+            python3 scripts/release.py panir
+          else
+            python3 scripts/release.py panir || echo "::warning::panir is not on PyPI: a release would stop here"
+          fi
+
+  # PyPI waits for every check: a file, once published, can't be replaced.
+  # (Its jobs make the wheels.)
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  dist:
+    needs: [check, ci]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+      RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - name: The source distribution
+        run: |
+          python -m pip install build twine
+          python -m build --sdist --outdir dist
+      - name: Every file is there, and PyPI takes it
+        run: |
+          python scripts/release.py dist dist
+          twine check --strict dist/*
+      # as an installer of a platform without a wheel would
+      - name: The source distribution builds and runs
+        run: |
+          scripts/fetch-libpandoc.sh "$RUNNER_TEMP/dl" libpandoc-linux-64.tar.gz
+          mkdir "$RUNNER_TEMP/libpandoc" && tar -xzf "$RUNNER_TEMP/dl/libpandoc-linux-64.tar.gz" -C "$RUNNER_TEMP/libpandoc"
+          python -m venv "$RUNNER_TEMP/sdist"
+          # panir from PyPI for a release; in a rehearsal, maybe not there yet
+          if [ "$RELEASE" != true ]; then "$RUNNER_TEMP/sdist/bin/pip" install "$PANIR"; fi
+          LIBPANDOC_PREFIX="$RUNNER_TEMP/libpandoc" "$RUNNER_TEMP/sdist/bin/pip" install "dist/libpandoc-$VERSION.tar.gz"
+          cd "$RUNNER_TEMP" && sdist/bin/python -c 'import libpandoc; assert libpandoc.convert("*hi*", to="html") == "<p><em>hi</em></p>\n"'
+        env:
+          PANIR: "panir @ git+https://github.com/ickc/panir@main#subdirectory=python"
+      # the wheel with what a user gets from PyPI beside it
+      - name: The wheel runs with PyPI's panir
+        if: env.RELEASE == 'true'
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/pip" install --find-links dist --only-binary libpandoc "libpandoc==$VERSION"
+          cd "$RUNNER_TEMP" && wheel/bin/python -c 'import libpandoc; assert libpandoc.convert("*hi*", to="html") == "<p><em>hi</em></p>\n"'
+      - name: SHA256SUMS
+        run: |
+          (cd dist && sha256sum -- *) > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist
+            SHA256SUMS
+
+  pypi:
+    needs: dist
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+      # (files already there are left: a release that failed half-way is run
+      # again)
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  github:
+    needs: [check, pypi]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: A GitHub release for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          python3 scripts/release.py notes > "$RUNNER_TEMP/notes.md"
+          flags=()
+          case $VERSION in *[a-z]*) flags+=(--prerelease) ;; esac
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then echo "already released"; exit; fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "libpandoc $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}" release/dist/* release/SHA256SUMS

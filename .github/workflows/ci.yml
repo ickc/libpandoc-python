@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call: # by release.yml: nothing is published before all of this passes
 
 permissions:
   contents: read

@@ -712,10 +712,10 @@ speak the same API version.
 ## Installing
 
 Wheels are `abi3`: one per platform serves every CPython ≥ 3.11 (and one
-more for free-threaded 3.14t). Each bundles libpandoc (about 40 MB to
+more for free-threaded 3.14t). Each bundles libpandoc (about 50 MB to
 download, 200 MB installed; Pyodide's 16 MB): Linux
-(glibc ≥ 2.28, and musl ≥ 1.2 such as Alpine; x86-64 and aarch64), macOS
-(Intel and Arm), Windows x64, and Pyodide (below).
+(glibc ≥ 2.28, and musl ≥ 1.2 such as Alpine; x86-64 and aarch64), macOS 15 or
+later (Intel and Arm), Windows x64, and Pyodide (below).
 
 To build against an installed libpandoc (for example a conda environment,
 or a staged `dist/` prefix):
@@ -726,6 +726,14 @@ LIBPANDOC_PREFIX=/path/to/prefix pip install .
 
 Building needs Rust 1.97 or newer: the extension (`rust/`) is
 [libpandoc-rs](https://github.com/ickc/libpandoc-rs) for Python.
+
+Where there is no wheel for a platform or a Python, `pip` builds from the
+source distribution. That needs, besides Rust: a libpandoc installed first and
+named by `LIBPANDOC_PREFIX` (such as an unpacked
+[release](https://github.com/ickc/libpandoc/releases); the build downloads
+none, and the package loads it from there afterwards), and network access to
+github.com, for the Rust sources Cargo takes by commit (libpandoc-rs, panir
+and pandadown).
 
 It needs libpandoc 1.20 or a later 1.x (libpandoc's rule: the same major
 version, a minor at least as large), checked when the package is imported,

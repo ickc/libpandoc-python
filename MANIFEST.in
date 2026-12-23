@@ -1,0 +1,6 @@
+# The source distribution: the extension's crate (setup.py builds it) and the
+# tests with their data.
+graft rust
+prune rust/target
+graft tests
+global-exclude *.py[cod]
