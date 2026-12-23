@@ -138,8 +138,10 @@ pandoc.convert(text, from_="pfm+mark", to="docx", output_file="a.docx")
 
 `pfm` is pandoc's Markdown on CommonMark's rules, which only pandadown has.
 `pandadown:commonmark_x` (`:gfm`, `:commonmark`) is pandadown's,
-`commonmark_x` or `pandoc:commonmark_x` pandoc's. Not in the directory
-sandbox yet, nor in Pyodide. libpandoc-rs's README has the details.
+`commonmark_x` or `pandoc:commonmark_x` pandoc's. `pandadown:html` is only
+written: what `html` is with `html_math_method="mathjax"`, `wrap="preserve"` and
+`syntax_highlighting="none"`, a fragment, as a whole page is `html`'s. Not in the
+directory sandbox yet, nor in Pyodide. libpandoc-rs's README has the details.
 
 ## Consecutive filters
 
