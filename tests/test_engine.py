@@ -37,6 +37,15 @@ def test_the_name_says_the_engine():
         pandoc.convert("a", from_="pfm+nonesuch", to="html")
 
 
+def test_pandadowns_html():
+    text = "# A *b*\n\na\nb $x$\n\n``` py\nx = 1\n```\n"
+    ours = pandoc.convert(text, from_="pfm", to="pandadown:html")
+    assert ours == pandoc.convert(text, from_="pfm", to="html", html_math_method="mathjax",
+                                  wrap="preserve", syntax_highlighting="none")
+    with pytest.raises(pandoc.PandocError, match="fragment"):
+        pandoc.convert(text, from_="pfm", to="pandadown:html", standalone=True)
+
+
 @needs_wasm
 def test_pfm_in_the_directory_sandbox():
     sandbox = {"read": []}
