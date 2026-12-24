@@ -8,13 +8,22 @@
 #
 # Needs cargo-about (CI's pin: 0.8.4). A crate whose licence is not in
 # rust/about.toml fails: read it, then add it there. The texts are read from
-# the sources cargo fetches (--offline: no clearlydefined.io).
+# the sources cargo fetches (--offline: no clearlydefined.io). After them
+# mimalloc's: the C library in libmimalloc-sys (the allocator on Windows and
+# musl) has its own licence, which cargo-about does not read.
 set -euo pipefail
 cd "$(dirname "$0")/../rust"
 tmp=$(mktemp "${TMPDIR:-/tmp}/notices.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 cargo fetch --locked
 cargo about generate --locked --offline --fail -o "$tmp" about.hbs
+# (the C library's version that the crate builds: v3)
+sys=$(awk '/^name = "libmimalloc-sys"/ { getline; gsub(/version = |"|\r/, ""); print }' Cargo.lock)
+mimalloc=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"libmimalloc-sys-$sys"/c_src/mimalloc/v3/LICENSE)
+{
+    printf '\n\nmimalloc (MIT), the memory allocator of the Windows and musl wheels\n\n'
+    cat "${mimalloc[0]}"
+} >> "$tmp"
 if [[ ${1:-} == --check ]]; then
     cmp "$tmp" RUST-NOTICES.txt || { echo "run scripts/notices" >&2; exit 1; }
 else

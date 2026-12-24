@@ -22,5 +22,16 @@ libpandoc = { git = "https://github.com/ickc/libpandoc-rs", rev = "53b3678f06d5d
 libpandoc-sys = { git = "https://github.com/ickc/libpandoc-rs", rev = "53b3678f06d5d3806467c705881e17b90803470e" }
 pyo3 = "0.30.1"
 
+# With Windows' allocator, or musl's, the threads that compile libpandoc.wasm
+# wait for one another (345 s on Windows with 4 processors, 100 s with this):
+# mimalloc instead, for the extension's own memory alone
+[target.'cfg(windows)'.dependencies]
+mimalloc = "0.1.52"
+
+# (the feature: an extension is loaded by dlopen, and musl gives such a library
+# no room for the thread storage mimalloc takes otherwise: it crashed)
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { version = "0.1.52", features = ["local_dynamic_tls"] }
+
 [profile.release]
 strip = true

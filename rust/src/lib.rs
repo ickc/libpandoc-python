@@ -23,6 +23,10 @@ use pyo3::exceptions::{PyImportError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyTuple};
 
+#[cfg(any(target_env = "musl", windows))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// (status, output, error_kind, error_message, log)
 type Result5<'py> = (
     i32,

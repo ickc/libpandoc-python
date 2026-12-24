@@ -568,7 +568,8 @@ user's cache (`~/.cache/libpandoc/v0.1.0`; `~/Library/Caches` on macOS,
 has for it. A cached module older than this package needs fails, naming
 the file to remove. Its **first compilation takes about 20 s and 8 GB of
 memory**, RAM and swap together (no setting of wasmtime's lowers that;
-with less, the process is killed); the result (about 430 MB) is kept in
+with less, the process is killed; a Windows computer of 4 processors took
+100 s); the result (about 430 MB) is kept in
 `~/.cache/libpandoc/compiled`, or the like, and mapped by later processes
 in milliseconds. libpandoc-rs and `para` share it.
 
