@@ -16,7 +16,7 @@ concurrency:
 
 env:
   LIBPANDOC_REPO: ickc/libpandoc
-  LIBPANDOC_RELEASE: v0.1.0
+  LIBPANDOC_RELEASE: v0.1.1
   # until panir is on PyPI
   PANIR: "panir @ git+https://github.com/ickc/panir@main#subdirectory=python"
 
