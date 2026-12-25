@@ -7,12 +7,12 @@
 #   scripts/fetch-libpandoc.sh DIR FILE...
 #
 # $LIBPANDOC_REPO (default ickc/libpandoc) and $LIBPANDOC_RELEASE (default
-# v0.1.0); needs gh, with $GH_TOKEN in CI.
+# v0.1.1); needs gh, with $GH_TOKEN in CI.
 set -euo pipefail
 dir=$1
 shift
 repo=${LIBPANDOC_REPO:-ickc/libpandoc}
-release=${LIBPANDOC_RELEASE:-v0.1.0}
+release=${LIBPANDOC_RELEASE:-v0.1.1}
 mkdir -p "$dir"
 patterns=()
 for f in "$@"; do patterns+=(-p "$f"); done

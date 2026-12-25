@@ -5,7 +5,7 @@
 The first release on PyPI. An alpha: the API can still break.
 
 - pandoc in process, through [libpandoc](https://github.com/ickc/libpandoc)
-  v0.1.0, which the wheels carry: conversions, with pandoc's defaults-file
+  v0.1.1, which the wheels carry: conversions, with pandoc's defaults-file
   keys as keyword arguments, and `run`, the command line as it is.
 - Documents as [panir](https://github.com/ickc/panir) objects, and filters in
   Python inside a conversion.
