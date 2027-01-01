@@ -561,7 +561,11 @@ to a file elsewhere (it is that file), and anything else you put in the
 directories; documents built to use time or memory beyond the limits you
 set; your own filters; bugs in wasmtime or in this host.
 
-**The module.** `LIBPANDOC_WASM=/path/to/libpandoc.wasm`, else the
+**The module.** `LIBPANDOC_WASM=/path/to/libpandoc.wasm`; else the
+one installed in Python's prefix,
+`sys.prefix/share/libpandoc/libpandoc.wasm` (a conda environment with the
+`libpandoc-wasm` package), never one of the working directory or
+`$CONDA_PREFIX`; else the
 one of libpandoc's release `v0.1.1`, downloaded once (about 60 MB) into the
 user's cache (`~/.cache/libpandoc/v0.1.1`; `~/Library/Caches` on macOS,
 `%LOCALAPPDATA%` on Windows) and checked against the SHA-256 this package
@@ -815,4 +819,7 @@ libpandoc's `COPYING.md` and `THIRD-PARTY-NOTICES` from the release it was
 built with, which also cover what the wheel tools graft beside it (GMP and
 libffi; on musl libstdc++ and libgcc); the Pyodide wheel, libpandoc.wasm's
 `libpandoc-wasm-THIRD-PARTY-NOTICES.txt`. The directory sandbox downloads
-libpandoc.wasm, whose notices are beside it in the release.
+libpandoc.wasm, whose notices are beside it in the release. The Rust
+crates in the extension are listed with their licences in
+`libpandoc-licenses/RUST-NOTICES.txt`, and the code pandadown came from in
+`libpandoc-licenses/pandadown-THIRD-PARTY-NOTICES.md`.

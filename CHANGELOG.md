@@ -14,5 +14,8 @@ The first release on PyPI. An alpha: the API can still break.
 - `pfm`, [pandadown](https://github.com/ickc/pandadown)'s Markdown, wherever
   pandoc takes a format.
 - The `pandocpy` command.
+- The directory sandbox takes the libpandoc.wasm installed in Python's
+  prefix (`share/libpandoc/`), where there is one, before downloading it.
 - Wheels for Linux (glibc and musl; x86-64 and aarch64), macOS, Windows and
-  Pyodide, and a source distribution.
+  Pyodide, and a source distribution. Each carries the notices of what is
+  built into it, pandadown's among them.

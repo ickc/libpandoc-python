@@ -38,10 +38,12 @@ cancel token stops the module from outside, as the time limit does (with
 untrusted options too: it is never in the options the module gets), and
 once a filter returns after a cancel.
 
-The module: ``$LIBPANDOC_WASM``, else libpandoc's release's, downloaded
-once into the user's cache with its licence notices beside it
-(``libpandoc-wasm-THIRD-PARTY-NOTICES.txt``) and checked against the
-release's ``SHA256SUMS``. Compiled once per user, into
+The module: ``$LIBPANDOC_WASM``, else the one installed in the
+interpreter's prefix (``sys.prefix``:
+``share/libpandoc/libpandoc.wasm``, as a conda environment has it), else
+libpandoc's release's, downloaded once into the user's cache with its
+licence notices beside it (``libpandoc-wasm-THIRD-PARTY-NOTICES.txt``) and
+checked against the release's ``SHA256SUMS``. Compiled once per user, into
 ``libpandoc/compiled`` in the user's cache (about 20 s and 8 GB of memory),
 and mapped from there.
 
@@ -188,18 +190,29 @@ def _download(path: str) -> None:
                        "PandocAppError") from None
 
 
+def _installed() -> str | None:
+    """The module installed in the interpreter's prefix, if there is one.
+    Only there: it is the sandbox, so nothing of the working directory or
+    ``$CONDA_PREFIX`` is taken."""
+    path = os.path.join(sys.prefix, "share", "libpandoc", "libpandoc.wasm")
+    return path if os.path.isabs(path) and os.path.isfile(path) else None
+
+
 def _module() -> str | None:
     """Tell the Rust side which libpandoc.wasm to load: ``$LIBPANDOC_WASM``
-    (it reads it itself: None here), else the release's, downloaded once."""
+    (it reads it itself: None here), else the installed one, else the
+    release's, downloaded once."""
     if sys.platform == "emscripten":
         raise _refused('a directory sandbox ("sandbox": {"read": [...]}) is not to be had in '
                        "Pyodide, which is in one itself")
     if os.environ.get(WASM_VAR):
         return None
-    path = os.path.join(_cache_dir(), "libpandoc.wasm")
-    with _LOCK:
-        if not os.path.isfile(path):
-            _download(path)
+    path = _installed()
+    if path is None:
+        path = os.path.join(_cache_dir(), "libpandoc.wasm")
+        with _LOCK:
+            if not os.path.isfile(path):
+                _download(path)
     _core.give_wasm(path)
     return path
 
@@ -208,7 +221,8 @@ def _hinted(message: str | None, path: str | None) -> str | None:
     """A module of another version: what to do about it."""
     if message is None or not message.startswith("libpandoc.wasm ") or "needs" not in message:
         return message
-    return message + (f": set {WASM_VAR} to another" if path is None
+    # (an installed one is its package's: removing it is not the remedy)
+    return message + (f": set {WASM_VAR} to another" if path is None or path == _installed()
                       else f": remove {path}, and the current one is downloaded")
 
 

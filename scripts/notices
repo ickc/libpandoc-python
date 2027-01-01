@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # rust/RUST-NOTICES.txt: the licences of the Rust crates linked into the
-# extension, which every wheel carries (setup.py). It is committed, so that
-# building needs no cargo-about; run this after changing rust/Cargo.lock.
+# extension; rust/pandadown-THIRD-PARTY-NOTICES.md: pandadown's own, of the
+# code it came from, at the commit rust/Cargo.lock names. Every wheel carries
+# both (setup.py). They are committed, so that building needs no cargo-about;
+# run this after changing rust/Cargo.lock.
 #
-#   scripts/notices           write it
-#   scripts/notices --check   fail if it is not what would be written (CI)
+#   scripts/notices           write them
+#   scripts/notices --check   fail if they are not what would be written (CI)
 #
-# Needs cargo-about (CI's pin: 0.8.4). A crate whose licence is not in
+# Needs cargo-about (CI's pin: 0.8.4) and jq. A crate whose licence is not in
 # rust/about.toml fails: read it, then add it there. The texts are read from
 # the sources cargo fetches (--offline: no clearlydefined.io). After them
 # mimalloc's: the C library in libmimalloc-sys (the allocator on Windows and
@@ -24,8 +26,13 @@ mimalloc=("${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/"libmimalloc-sys-$sys"/c_
     printf '\n\nmimalloc (MIT), the memory allocator of the Windows and musl wheels\n\n'
     cat "${mimalloc[0]}"
 } >> "$tmp"
+pandadown=$(cargo metadata --locked --offline --format-version 1 |
+    jq -er '.packages[] | select(.name == "pandadown") | .manifest_path')
+theirs=${pandadown%Cargo.toml}THIRD-PARTY-NOTICES.md
 if [[ ${1:-} == --check ]]; then
     cmp "$tmp" RUST-NOTICES.txt || { echo "run scripts/notices" >&2; exit 1; }
+    cmp "$theirs" pandadown-THIRD-PARTY-NOTICES.md || { echo "run scripts/notices" >&2; exit 1; }
 else
     cat "$tmp" > RUST-NOTICES.txt
+    cat "$theirs" > pandadown-THIRD-PARTY-NOTICES.md
 fi
