@@ -14,7 +14,8 @@ and THIRD-PARTY-NOTICES (what libpandoc is built from, and the C libraries
 a repair tool grafts beside it: GMP, libffi; on musl libstdc++ and libgcc),
 or for Pyodide libpandoc.wasm's notices; copied into libpandoc-licenses/. A
 prefix may lack them (a development build; conda's, which doesn't bundle
-libpandoc). And those of the Rust crates in the extension (scripts/notices).
+libpandoc). And those of the Rust crates in the extension, and pandadown's
+own of the code it came from (both scripts/notices).
 """
 
 import os
@@ -59,7 +60,8 @@ def license_files() -> list[str]:
         given = [Path("src/libpandoc/_pyodide/libpandoc-wasm-THIRD-PARTY-NOTICES.txt")]
     else:
         given = [prefix / "COPYING.md", prefix / "THIRD-PARTY-NOTICES",
-                 Path("rust/RUST-NOTICES.txt")]
+                 Path("rust/RUST-NOTICES.txt"),
+                 Path("rust/pandadown-THIRD-PARTY-NOTICES.md")]
     files = ["COPYING.md"]
     for f in given:
         if f.is_file():

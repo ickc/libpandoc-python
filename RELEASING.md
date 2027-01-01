@@ -4,6 +4,10 @@ The package goes to PyPI as `libpandoc`, with the wheels CI builds and tests
 and a source distribution; a GitHub release has the same files and their
 `SHA256SUMS`. The version is written in `pyproject.toml` and `rust/Cargo.toml`.
 
+The conda package, `python-libpandoc`, is made in
+[pandoc-forge/filters](https://github.com/pandoc-forge/filters)
+(`recipes/python-libpandoc`), not here.
+
 ## panir comes first
 
 The package requires `panir` from PyPI (`pyproject.toml` has the range), so

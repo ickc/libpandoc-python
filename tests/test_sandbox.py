@@ -891,6 +891,37 @@ def test_the_module_is_checked(lab, tmp_path, monkeypatch):
     assert (target.parent / _sandbox.NOTICES).read_text() == "notices\n"
 
 
+def test_module_installed_in_the_prefix(tmp_path, monkeypatch):
+    """Without ``$LIBPANDOC_WASM``, the module in ``sys.prefix`` is taken
+    before one is downloaded, and no other: not ``$CONDA_PREFIX``'s, not the
+    working directory's."""
+    given, downloaded = [], []
+    monkeypatch.delenv("LIBPANDOC_WASM")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(_sandbox._core, "give_wasm", given.append)
+    monkeypatch.setattr(_sandbox, "_download", downloaded.append)
+    for root in ("prefix", "conda", "work"):
+        share = tmp_path / root / "share" / "libpandoc"
+        share.mkdir(parents=True)
+        (share / "libpandoc.wasm").write_bytes(b"")
+    monkeypatch.setenv("CONDA_PREFIX", str(tmp_path / "conda"))
+    monkeypatch.chdir(tmp_path / "work")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "prefix"))
+    installed = str(tmp_path / "prefix" / "share" / "libpandoc" / "libpandoc.wasm")
+    assert _sandbox._module() == installed
+    assert given == [installed] and not downloaded
+    old = "libpandoc.wasm 1.1 is loaded, and this program needs libpandoc.wasm 1.20 or a later 1.x"
+    assert _sandbox._hinted(old, installed).endswith("set LIBPANDOC_WASM to another")
+    for prefix in (str(tmp_path / "empty"), "."):  # (a relative one is not looked in)
+        monkeypatch.setattr(sys, "prefix", prefix)
+        path = _sandbox._module()
+        assert path.startswith(str(tmp_path)) and path != installed
+        assert downloaded[-1] == given[-1] == path
+    assert len(downloaded) == 2
+
+
 # -- pandocpy with LIBPANDOC_SANDBOX and LIBPANDOC_SANDBOX_WRITE ---------------------
 
 
