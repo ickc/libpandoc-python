@@ -70,7 +70,7 @@ WRITE_VAR = "LIBPANDOC_SANDBOX_WRITE"
 WASM_VAR = "LIBPANDOC_WASM"
 
 # libpandoc's release whose libpandoc.wasm is downloaded when none is given.
-RELEASE = "v0.1.1"
+RELEASE = "v0.2.0"
 RELEASE_URL = f"https://github.com/ickc/libpandoc/releases/download/{RELEASE}/"
 
 logger = logging.getLogger("libpandoc")
@@ -151,7 +151,7 @@ def _cache_dir() -> str:
 NOTICES = "libpandoc-wasm-THIRD-PARTY-NOTICES.txt"
 SHA256 = {
     NOTICES: "c1d2ec37cb747e06a487b970cd7acf08cd46af5dc8cf032daf72d7fd42196447",
-    "libpandoc.wasm": "4e3b999ff885c28006dd8f3bfc6ad7a05ecd90f634b6cbefd90b788c0d5f567a",
+    "libpandoc.wasm": "6a238c010bc677c925fe392f1a66bf07911e1f797e9febd47ea1a2b6140e9f23",
 }
 
 

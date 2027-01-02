@@ -16,7 +16,7 @@ concurrency:
 
 env:
   LIBPANDOC_REPO: ickc/libpandoc
-  LIBPANDOC_RELEASE: v0.1.1
+  LIBPANDOC_RELEASE: v0.2.0
   # until panir is on PyPI
   PANIR: "panir @ git+https://github.com/ickc/panir@main#subdirectory=python"
 
@@ -82,14 +82,9 @@ jobs:
           echo "PY314T=${{ steps.py314t.outputs.python-path }}" >> "$GITHUB_ENV"
           echo "PY315=${{ steps.py315.outputs.python-path }}" >> "$GITHUB_ENV"
 
-      - name: MSVC import library
+      - name: MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
-      - name: Make pandoc.lib
-        if: runner.os == 'Windows'
-        # "-" options: Git Bash would rewrite /nologo etc. as paths
-        run: lib -nologo -def:libpandoc/lib/pandoc.def -out:libpandoc/lib/pandoc.lib -machine:x64
-
       - name: Build and bundle the wheel (Linux, manylinux container)
         if: runner.os == 'Linux'
         run: pipx run cibuildwheel==4.* --output-dir wheelhouse

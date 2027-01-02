@@ -820,7 +820,7 @@ dependencies = [
 [[package]]
 name = "libpandoc"
 version = "0.1.0"
-source = "git+https://github.com/ickc/libpandoc-rs?rev=f0ede6a771fce0b17c4ed8a588b58a854303e955#f0ede6a771fce0b17c4ed8a588b58a854303e955"
+source = "git+https://github.com/ickc/libpandoc-rs?rev=4d60d596ac367cad725d5e1b1eb6b95c14f3ee17#4d60d596ac367cad725d5e1b1eb6b95c14f3ee17"
 dependencies = [
  "bytes",
  "libpandoc-sys",
@@ -847,7 +847,7 @@ dependencies = [
 [[package]]
 name = "libpandoc-sys"
 version = "0.1.0"
-source = "git+https://github.com/ickc/libpandoc-rs?rev=f0ede6a771fce0b17c4ed8a588b58a854303e955#f0ede6a771fce0b17c4ed8a588b58a854303e955"
+source = "git+https://github.com/ickc/libpandoc-rs?rev=4d60d596ac367cad725d5e1b1eb6b95c14f3ee17#4d60d596ac367cad725d5e1b1eb6b95c14f3ee17"
 dependencies = [
  "pkg-config",
 ]
@@ -947,7 +947,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 [[package]]
 name = "pandadown"
 version = "0.1.0"
-source = "git+https://github.com/ickc/pandadown?rev=9a510844e511952f61dc12c1175c50e5e3491f07#9a510844e511952f61dc12c1175c50e5e3491f07"
+source = "git+https://github.com/ickc/pandadown?rev=b98bf94409d751e51fefb087416b616f11541787#b98bf94409d751e51fefb087416b616f11541787"
 dependencies = [
  "panir",
  "saphyr-parser",
