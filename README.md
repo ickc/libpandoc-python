@@ -566,8 +566,8 @@ one installed in Python's prefix,
 `sys.prefix/share/libpandoc/libpandoc.wasm` (a conda environment with the
 `libpandoc-wasm` package), never one of the working directory or
 `$CONDA_PREFIX`; else the
-one of libpandoc's release `v0.1.1`, downloaded once (about 60 MB) into the
-user's cache (`~/.cache/libpandoc/v0.1.1`; `~/Library/Caches` on macOS,
+one of libpandoc's release `v0.2.0`, downloaded once (about 60 MB) into the
+user's cache (`~/.cache/libpandoc/v0.2.0`; `~/Library/Caches` on macOS,
 `%LOCALAPPDATA%` on Windows) and checked against the SHA-256 this package
 has for it. A cached module older than this package needs fails, naming
 the file to remove. Its **first compilation takes about 20 s and 8 GB of
